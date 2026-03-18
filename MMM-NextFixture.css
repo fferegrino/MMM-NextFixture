@@ -81,3 +81,107 @@
 	opacity: 0.75;
 	margin-top: 0.15em;
 }
+
+.mmm-nextfixture--rotation {
+	text-align: center;
+}
+
+.mmm-nextfixture-rot-wrap {
+	position: relative;
+	min-height: 110px; /* prevent layout jumps during fades */
+}
+
+.mmm-nextfixture-rot-pane {
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	opacity: 0;
+}
+
+.mmm-nextfixture-rot-pane--out {
+	z-index: 1;
+	animation: mmmNextFixtureFadeOut var(--mmm-nextfixture-fade-duration, 500ms) ease-in-out forwards;
+}
+
+.mmm-nextfixture-rot-pane--in {
+	z-index: 2;
+	animation: mmmNextFixtureFadeIn var(--mmm-nextfixture-fade-duration, 500ms) ease-in-out forwards;
+}
+
+.mmm-nextfixture-rot-pane--static {
+	z-index: 2;
+	opacity: 1 !important;
+	animation: none !important;
+	position: relative;
+}
+
+@keyframes mmmNextFixtureFadeOut {
+	from {
+		opacity: 1;
+	}
+	to {
+		opacity: 0;
+	}
+}
+
+@keyframes mmmNextFixtureFadeIn {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mmm-nextfixture-rot-pane--out {
+		opacity: 0 !important;
+		animation: none !important;
+	}
+
+	.mmm-nextfixture-rot-pane--in {
+		opacity: 1 !important;
+		animation: none !important;
+		position: relative;
+	}
+}
+
+.mmm-nextfixture--rotation .mmm-nextfixture-badge {
+	width: 60px;
+	height: 60px;
+}
+
+.mmm-nextfixture-rot-match {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.8em;
+}
+
+.mmm-nextfixture-rot-team {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.25em;
+}
+
+.mmm-nextfixture-rot-teamname {
+	font-weight: 700;
+	font-size: 1.15em;
+}
+
+.mmm-nextfixture-rot-vs {
+	font-weight: 800;
+	font-size: 1.1em;
+	opacity: 0.9;
+}
+
+.mmm-nextfixture--rotation .mmm-nextfixture-rot-meta {
+	font-size: 1em;
+	opacity: 0.9;
+}
+
+.mmm-nextfixture-rot-pane--past {
+	opacity: 0.9;
+}

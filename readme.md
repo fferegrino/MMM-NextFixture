@@ -6,6 +6,7 @@ A [Magic Mirror²](https://magicmirror.builders/) module that shows **next fixtu
 
 - Next upcoming matches for a list of teams (any sport supported by TheSportsDB)
 - Configurable refresh interval and number of fixtures
+- Optional client-side rotation mode with fade transitions (no per-rotation API polling)
 - Optional team badges, league name, and venue
 - Works with the free API key; optional premium key for more teams/limits
 
@@ -35,7 +36,10 @@ Add the module to `config/config.js` in the `modules` array:
     showVenue: false,
     showTeamBadges: true,
     dateFormat: "ddd D MMM",
-    timeFormat: "HH:mm"
+    timeFormat: "HH:mm",
+    displayFormat: "rotate",  // "rotate" or "list"
+    rotationTime: 5000,       // ms between fixture transitions
+    rotationFadeDuration: 0  // 0 = auto (based on rotationTime)
   }
 }
 ```
@@ -58,6 +62,9 @@ Add the module to `config/config.js` in the `modules` array:
 | `showTeamBadges` | `true`               | Show team badge images                           |
 | `dateFormat`     | `"ddd D MMM"`        | Moment.js date format                            |
 | `timeFormat`     | `"HH:mm"`            | Moment.js time format                            |
+| `displayFormat`  | `"rotate"`          | `"rotate"` fades between fixtures, `"list"` shows all |
+| `rotationTime`   | `5000`               | ms between fixture transitions (rotation mode) |
+| `rotationFadeDuration` | `0`           | Fade duration in ms (0 = auto)                 |
 
 ## API limits (TheSportsDB)
 

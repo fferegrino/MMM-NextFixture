@@ -11,6 +11,8 @@ Module.register("MMM-NextFixture", {
 		showVenue: false,
 		dateFormat: "ddd D MMM",
 		displayFormat: "rotate", // rotate or list
+		rotationTime: 5000 * 6, // ms for rotation
+		rotationFadeDuration: 0, // 0 = auto (based on rotationTime)
 		timeFormat: "HH:mm",
 		showTeamBadges: true,
 		initialLoadDelay: 1500 // ms before first fetch (lets socket connect)
@@ -30,11 +32,21 @@ Module.register("MMM-NextFixture", {
 		this.fixtures = [];
 		this.error = null;
 		this.fetchedOnce = false;
+
+		// Rotation state (client-side only; node_helper polling happens via updateInterval)
+		this.activeFixtureIndex = 0;
+		this.prevFixtureIndex = null;
+		this.rotationTransition = false;
+		this._rotationTimer = null;
+		const rd = Number(this.config.rotationFadeDuration) || 0;
+		this.rotationFadeDuration = rd > 0 ? rd : Math.min(800, Math.max(250, Math.floor(this.config.rotationTime / 3)));
+
 		const delay = this.config.initialLoadDelay || 0;
 		setTimeout(() => {
 			this.sendSocketNotification("FETCH_FIXTURES", this.config);
 		}, delay);
 		this.scheduleRefresh();
+		this.scheduleRotation();
 	},
 
 	socketNotificationReceived (notification, payload) {
@@ -42,6 +54,11 @@ Module.register("MMM-NextFixture", {
 			this.fetchedOnce = true;
 			this.fixtures = payload.fixtures || [];
 			this.error = payload.error || null;
+			if (this.activeFixtureIndex >= this.fixtures.length) {
+				this.activeFixtureIndex = 0;
+			}
+			this.prevFixtureIndex = null;
+			this.rotationTransition = false;
 			this.updateDom(300);
 		}
 	},
@@ -77,9 +94,115 @@ Module.register("MMM-NextFixture", {
 		return m.isValid() && m.isBefore(moment());
 	},
 
+	scheduleRotation () {
+		if (this.config.displayFormat !== "rotate") return;
+		if (this._rotationTimer) clearInterval(this._rotationTimer);
+
+		this._rotationTimer = setInterval(() => {
+			this.rotateToNextFixture();
+		}, this.config.rotationTime);
+	},
+
+	rotateToNextFixture () {
+		if (this.rotationTransition) return;
+		if (!this.fixtures || this.fixtures.length < 2) return;
+
+		this.prevFixtureIndex = this.activeFixtureIndex;
+		this.activeFixtureIndex = (this.activeFixtureIndex + 1) % this.fixtures.length;
+		this.rotationTransition = true;
+
+		this.updateDom(0);
+
+		setTimeout(() => {
+			this.rotationTransition = false;
+			this.prevFixtureIndex = null;
+			this.updateDom(0);
+		}, this.rotationFadeDuration);
+	},
+
+	renderFixtureMeta (event) {
+		const isPast = this.isPastEvent(event);
+		if (isPast && (event.intHomeScore != null || event.intAwayScore != null)) {
+			const score = `${event.intHomeScore ?? "-"} – ${event.intAwayScore ?? "-"}`;
+			return `<span class="mmm-nextfixture-date">${this.formatEventDate(event)}</span> <span class="mmm-nextfixture-past-label">FT</span> <span class="mmm-nextfixture-score">${score}</span>`;
+		}
+		return `<span class="mmm-nextfixture-date">${this.formatEventDate(event)}</span> <span class="mmm-nextfixture-time">${this.formatEventTime(event)}</span>`;
+	},
+
+	renderRotationPane (event, paneKind) {
+		const isPast = this.isPastEvent(event);
+
+		const pane = document.createElement("div");
+		pane.className = `mmm-nextfixture-rot-pane mmm-nextfixture-rot-pane--${paneKind}`;
+
+		const meta = document.createElement("div");
+		meta.className = "mmm-nextfixture-meta mmm-nextfixture-rot-meta";
+		meta.innerHTML = this.renderFixtureMeta(event);
+		pane.appendChild(meta);
+
+		const match = document.createElement("div");
+		match.className = "mmm-nextfixture-rot-match";
+
+		const home = document.createElement("div");
+		home.className = "mmm-nextfixture-rot-team";
+		if (this.config.showTeamBadges && event.strHomeTeamBadge) {
+			const homeBadge = document.createElement("img");
+			homeBadge.className = "mmm-nextfixture-badge";
+			homeBadge.src = event.strHomeTeamBadge;
+			homeBadge.alt = event.strHomeTeam || "";
+			home.appendChild(homeBadge);
+		}
+		const homeName = document.createElement("div");
+		homeName.className = "mmm-nextfixture-rot-teamname";
+		homeName.textContent = event.strHomeTeam || "TBD";
+		home.appendChild(homeName);
+
+		const vs = document.createElement("div");
+		vs.className = "mmm-nextfixture-rot-vs";
+		vs.textContent = "vs";
+
+		const away = document.createElement("div");
+		away.className = "mmm-nextfixture-rot-team";
+		if (this.config.showTeamBadges && event.strAwayTeamBadge) {
+			const awayBadge = document.createElement("img");
+			awayBadge.className = "mmm-nextfixture-badge";
+			awayBadge.src = event.strAwayTeamBadge;
+			awayBadge.alt = event.strAwayTeam || "";
+			away.appendChild(awayBadge);
+		}
+		const awayName = document.createElement("div");
+		awayName.className = "mmm-nextfixture-rot-teamname";
+		awayName.textContent = event.strAwayTeam || "TBD";
+		away.appendChild(awayName);
+
+		match.appendChild(home);
+		match.appendChild(vs);
+		match.appendChild(away);
+		pane.appendChild(match);
+
+		if (this.config.showLeague && event.strLeague) {
+			const league = document.createElement("div");
+			league.className = "mmm-nextfixture-league";
+			league.textContent = event.strLeague;
+			pane.appendChild(league);
+		}
+		if (this.config.showVenue && event.strVenue) {
+			const venue = document.createElement("div");
+			venue.className = "mmm-nextfixture-venue";
+			venue.textContent = event.strVenue;
+			pane.appendChild(venue);
+		}
+
+		// Slight hint for past matches (keeps existing FT styling consistent)
+		if (isPast) pane.classList.add("mmm-nextfixture-rot-pane--past");
+
+		return pane;
+	},
+
 	getDom () {
 		const wrapper = document.createElement("div");
-		wrapper.className = "mmm-nextfixture";
+		const isRotate = this.config.displayFormat === "rotate";
+		wrapper.className = "mmm-nextfixture" + (isRotate ? " mmm-nextfixture--rotation" : "");
 
 		if (this.error) {
 			const errEl = document.createElement("div");
@@ -97,61 +220,76 @@ Module.register("MMM-NextFixture", {
 			return wrapper;
 		}
 
-		const list = document.createElement("ul");
-		list.className = "mmm-nextfixture-list";
+		if (isRotate) {
+			// Used by CSS animations
+			wrapper.style.setProperty("--mmm-nextfixture-fade-duration", `${this.rotationFadeDuration}ms`);
 
-		for (const event of this.fixtures) {
-			const isPast = this.isPastEvent(event);
-			const li = document.createElement("li");
-			li.className = "mmm-nextfixture-item" + (isPast ? " mmm-nextfixture-item--past" : "");
+			const rotWrap = document.createElement("div");
+			rotWrap.className = "mmm-nextfixture-rot-wrap";
 
-			const left = document.createElement("div");
-			left.className = "mmm-nextfixture-meta";
-			if (isPast && (event.intHomeScore != null || event.intAwayScore != null)) {
-				const score = `${event.intHomeScore ?? "-"} – ${event.intAwayScore ?? "-"}`;
-				left.innerHTML = `<span class="mmm-nextfixture-date">${this.formatEventDate(event)}</span> <span class="mmm-nextfixture-past-label">FT</span> <span class="mmm-nextfixture-score">${score}</span>`;
-			} else {
-				left.innerHTML = `<span class="mmm-nextfixture-date">${this.formatEventDate(event)}</span> <span class="mmm-nextfixture-time">${this.formatEventTime(event)}</span>`;
-			}
-			li.appendChild(left);
+			const active = this.fixtures[this.activeFixtureIndex];
+			const prev = this.rotationTransition && this.prevFixtureIndex != null ? this.fixtures[this.prevFixtureIndex] : null;
 
-			const match = document.createElement("div");
-			match.className = "mmm-nextfixture-match";
-			if (this.config.showTeamBadges && event.strHomeTeamBadge) {
-				const homeBadge = document.createElement("img");
-				homeBadge.className = "mmm-nextfixture-badge";
-				homeBadge.src = event.strHomeTeamBadge;
-				homeBadge.alt = event.strHomeTeam || "";
-				match.appendChild(homeBadge);
-			}
-			const vs = document.createElement("span");
-			vs.className = "mmm-nextfixture-vs";
-			vs.textContent = `${event.strHomeTeam || "TBD"} vs ${event.strAwayTeam || "TBD"}`;
-			match.appendChild(vs);
-			if (this.config.showTeamBadges && event.strAwayTeamBadge) {
-				const awayBadge = document.createElement("img");
-				awayBadge.className = "mmm-nextfixture-badge";
-				awayBadge.src = event.strAwayTeamBadge;
-				awayBadge.alt = event.strAwayTeam || "";
-				match.appendChild(awayBadge);
-			}
-			li.appendChild(match);
+			if (prev) rotWrap.appendChild(this.renderRotationPane(prev, "out"));
+			rotWrap.appendChild(this.renderRotationPane(active, this.rotationTransition ? "in" : "static"));
+			wrapper.appendChild(rotWrap);
+		} else {
+			const list = document.createElement("ul");
+			list.className = "mmm-nextfixture-list";
 
-			if (this.config.showLeague && event.strLeague) {
-				const league = document.createElement("div");
-				league.className = "mmm-nextfixture-league";
-				league.textContent = event.strLeague;
-				li.appendChild(league);
+			for (const event of this.fixtures) {
+				const isPast = this.isPastEvent(event);
+				const li = document.createElement("li");
+				li.className = "mmm-nextfixture-item" + (isPast ? " mmm-nextfixture-item--past" : "");
+
+				const left = document.createElement("div");
+				left.className = "mmm-nextfixture-meta";
+				if (isPast && (event.intHomeScore != null || event.intAwayScore != null)) {
+					const score = `${event.intHomeScore ?? "-"} – ${event.intAwayScore ?? "-"}`;
+					left.innerHTML = `<span class="mmm-nextfixture-date">${this.formatEventDate(event)}</span> <span class="mmm-nextfixture-past-label">FT</span> <span class="mmm-nextfixture-score">${score}</span>`;
+				} else {
+					left.innerHTML = `<span class="mmm-nextfixture-date">${this.formatEventDate(event)}</span> <span class="mmm-nextfixture-time">${this.formatEventTime(event)}</span>`;
+				}
+				li.appendChild(left);
+
+				const match = document.createElement("div");
+				match.className = "mmm-nextfixture-match";
+				if (this.config.showTeamBadges && event.strHomeTeamBadge) {
+					const homeBadge = document.createElement("img");
+					homeBadge.className = "mmm-nextfixture-badge";
+					homeBadge.src = event.strHomeTeamBadge;
+					homeBadge.alt = event.strHomeTeam || "";
+					match.appendChild(homeBadge);
+				}
+				const vs = document.createElement("span");
+				vs.className = "mmm-nextfixture-vs";
+				vs.textContent = `${event.strHomeTeam || "TBD"} vs ${event.strAwayTeam || "TBD"}`;
+				match.appendChild(vs);
+				if (this.config.showTeamBadges && event.strAwayTeamBadge) {
+					const awayBadge = document.createElement("img");
+					awayBadge.className = "mmm-nextfixture-badge";
+					awayBadge.src = event.strAwayTeamBadge;
+					awayBadge.alt = event.strAwayTeam || "";
+					match.appendChild(awayBadge);
+				}
+				li.appendChild(match);
+
+				if (this.config.showLeague && event.strLeague) {
+					const league = document.createElement("div");
+					league.className = "mmm-nextfixture-league";
+					league.textContent = event.strLeague;
+					li.appendChild(league);
+				}
+				if (this.config.showVenue && event.strVenue) {
+					const venue = document.createElement("div");
+					venue.className = "mmm-nextfixture-venue";
+					venue.textContent = event.strVenue;
+					li.appendChild(venue);
+				}
+				list.appendChild(li);
 			}
-			if (this.config.showVenue && event.strVenue) {
-				const venue = document.createElement("div");
-				venue.className = "mmm-nextfixture-venue";
-				venue.textContent = event.strVenue;
-				li.appendChild(venue);
-			}
-			list.appendChild(li);
+			wrapper.appendChild(list);
 		}
-		wrapper.appendChild(list);
 		return wrapper;
 	}
 });
