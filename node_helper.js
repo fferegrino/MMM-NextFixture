@@ -58,14 +58,40 @@ module.exports = NodeHelper.create({
 			}
 		}
 		const sorted = Array.from(byId.values()).sort((a, b) => {
-			const da = (a.strTimestamp || a.dateEvent || "").replace("Z", "");
-			const db = (b.strTimestamp || b.dateEvent || "").replace("Z", "");
-			return da.localeCompare(db);
+			const ta = this.getEventStartMs(a);
+			const tb = this.getEventStartMs(b);
+			if (ta !== tb) return ta - tb;
+			return String(a.idEvent || "").localeCompare(String(b.idEvent || ""));
 		});
 
 		const fixtures = sorted.slice(0, maxFixtures);
 		Log.log(`${this.name}: Sending ${fixtures.length} fixture(s)`);
 		this.sendSocketNotification("FIXTURES_RESULT", { fixtures, error: lastError });
+	},
+
+	/**
+	 * Convert event start time to epoch ms.
+	 * TheSportsDB commonly returns `strTimestamp` in UTC (ISO w/ Z) and `strTime` in UTC.
+	 */
+	getEventStartMs (event) {
+		// Prefer full timestamp when present
+		if (event && typeof event.strTimestamp === "string" && event.strTimestamp.trim()) {
+			const ms = Date.parse(event.strTimestamp);
+			if (!Number.isNaN(ms)) return ms;
+		}
+
+		const date = event && typeof event.dateEvent === "string" ? event.dateEvent.trim() : "";
+		if (!date) return Number.POSITIVE_INFINITY;
+
+		const time = event && typeof event.strTime === "string" && event.strTime.trim()
+			? event.strTime.trim()
+			: "00:00:00";
+
+		// Treat `dateEvent` + `strTime` as UTC unless it already includes an offset.
+		const hasOffset = /([zZ]|[+-]\d{2}:?\d{2})$/.test(time);
+		const iso = hasOffset ? `${date}T${time}` : `${date}T${time}Z`;
+		const ms = Date.parse(iso);
+		return Number.isNaN(ms) ? Number.POSITIVE_INFINITY : ms;
 	},
 
 	/**

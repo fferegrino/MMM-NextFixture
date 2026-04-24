@@ -69,16 +69,25 @@ Module.register("MMM-NextFixture", {
 		}, this.config.updateInterval);
 	},
 
-	formatEventDate (event) {
+	getEventMoment (event) {
 		const raw = event.strTimestamp || `${event.dateEvent || ""}T${event.strTime || "00:00:00"}`;
-		const m = moment(raw);
+		if (!raw) return moment.invalid();
+
+		// If the string already carries timezone info (Z / +/-hh:mm), parse it and convert to local.
+		// Otherwise, treat it as UTC (TheSportsDB commonly returns `strTime` as UTC) then convert.
+		const hasZone = /([zZ]|[+-]\d{2}:?\d{2})$/.test(raw);
+		const m = hasZone ? moment.parseZone(raw) : moment.utc(raw);
+		return m.local();
+	},
+
+	formatEventDate (event) {
+		const m = this.getEventMoment(event);
 		if (!m.isValid()) return event.dateEvent || "";
 		return m.format(this.config.dateFormat);
 	},
 
 	formatEventTime (event) {
-		const raw = event.strTimestamp || `${event.dateEvent || ""}T${event.strTime || "00:00:00"}`;
-		const m = moment(raw);
+		const m = this.getEventMoment(event);
 		if (!m.isValid()) return event.strTime || "";
 		return m.format(this.config.timeFormat);
 	},
@@ -88,9 +97,7 @@ Module.register("MMM-NextFixture", {
 		if (status.includes("finished") || status.includes("result") || status === "closed") {
 			return true;
 		}
-		const raw = event.strTimestamp || (event.dateEvent && event.strTime ? `${event.dateEvent}T${event.strTime}` : "");
-		if (!raw) return false;
-		const m = moment(raw.replace("Z", ""));
+		const m = this.getEventMoment(event);
 		return m.isValid() && m.isBefore(moment());
 	},
 
