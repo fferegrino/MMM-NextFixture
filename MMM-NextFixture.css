@@ -157,7 +157,7 @@
 
 .mmm-nextfixture-rot-match {
 	display: grid;
-	grid-template-columns: 1fr auto 1fr;
+	grid-template-columns: 1fr 1fr;
 	align-items: start; /* keep badges aligned; names grow downward */
 	column-gap: 0.8em;
 }
@@ -196,6 +196,12 @@
 .mmm-nextfixture--rotation .mmm-nextfixture-rot-meta {
 	font-size: 1em;
 	opacity: 0.9;
+	margin-bottom: 0.05em;
+}
+
+.mmm-nextfixture--rotation .mmm-nextfixture-league {
+	margin-top: 0.05em;
+	margin-bottom: 0.35em;
 }
 
 .mmm-nextfixture-rot-pane--past {
