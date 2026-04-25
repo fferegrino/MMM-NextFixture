@@ -171,9 +171,17 @@
 	font-weight: 700;
 	font-size: 1.15em;
 	max-width: 100%;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	word-break: break-word;
+	line-height: 1.15;
+
+	/* Prefer wrapping, but avoid growing too tall */
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+	line-clamp: 3;
 	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
 }
 
 .mmm-nextfixture-rot-vs {
