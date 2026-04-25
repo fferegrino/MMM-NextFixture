@@ -1,5 +1,7 @@
 .mmm-nextfixture {
 	font-size: 0.9em;
+	width: var(--mmm-nextfixture-width, auto);
+	max-width: var(--mmm-nextfixture-max-width, none);
 }
 
 .mmm-nextfixture-error,

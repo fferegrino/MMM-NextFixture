@@ -15,7 +15,12 @@ Module.register("MMM-NextFixture", {
 		rotationFadeDuration: 0, // 0 = auto (based on rotationTime)
 		timeFormat: "HH:mm",
 		showTeamBadges: true,
-		initialLoadDelay: 1500 // ms before first fetch (lets socket connect)
+		initialLoadDelay: 1500, // ms before first fetch (lets socket connect)
+
+		// Optional: constrain the module width (e.g. "320px", "18rem")
+		widgetWidth: null,
+		// Optional: cap the module width (e.g. "380px"); useful if you want it responsive up to a max
+		widgetMaxWidth: null
 	},
 
 	getStyles () {
@@ -210,6 +215,8 @@ Module.register("MMM-NextFixture", {
 		const wrapper = document.createElement("div");
 		const isRotate = this.config.displayFormat === "rotate";
 		wrapper.className = "mmm-nextfixture" + (isRotate ? " mmm-nextfixture--rotation" : "");
+		if (this.config.widgetWidth) wrapper.style.setProperty("--mmm-nextfixture-width", String(this.config.widgetWidth));
+		if (this.config.widgetMaxWidth) wrapper.style.setProperty("--mmm-nextfixture-max-width", String(this.config.widgetMaxWidth));
 
 		if (this.error) {
 			const errEl = document.createElement("div");
