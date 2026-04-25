@@ -15,7 +15,12 @@ Module.register("MMM-NextFixture", {
 		rotationFadeDuration: 0, // 0 = auto (based on rotationTime)
 		timeFormat: "HH:mm",
 		showTeamBadges: true,
-		initialLoadDelay: 1500 // ms before first fetch (lets socket connect)
+		initialLoadDelay: 1500, // ms before first fetch (lets socket connect)
+
+		// Optional: constrain the module width (e.g. "320px", "18rem")
+		widgetWidth: null,
+		// Optional: cap the module width (e.g. "380px"); useful if you want it responsive up to a max
+		widgetMaxWidth: null
 	},
 
 	getStyles () {
@@ -147,6 +152,13 @@ Module.register("MMM-NextFixture", {
 		meta.innerHTML = this.renderFixtureMeta(event);
 		pane.appendChild(meta);
 
+		if (this.config.showLeague && event.strLeague) {
+			const league = document.createElement("div");
+			league.className = "mmm-nextfixture-league";
+			league.textContent = event.strLeague;
+			pane.appendChild(league);
+		}
+
 		const match = document.createElement("div");
 		match.className = "mmm-nextfixture-rot-match";
 
@@ -164,10 +176,6 @@ Module.register("MMM-NextFixture", {
 		homeName.textContent = event.strHomeTeam || "TBD";
 		home.appendChild(homeName);
 
-		const vs = document.createElement("div");
-		vs.className = "mmm-nextfixture-rot-vs";
-		vs.textContent = "vs";
-
 		const away = document.createElement("div");
 		away.className = "mmm-nextfixture-rot-team";
 		if (this.config.showTeamBadges && event.strAwayTeamBadge) {
@@ -183,16 +191,9 @@ Module.register("MMM-NextFixture", {
 		away.appendChild(awayName);
 
 		match.appendChild(home);
-		match.appendChild(vs);
 		match.appendChild(away);
 		pane.appendChild(match);
 
-		if (this.config.showLeague && event.strLeague) {
-			const league = document.createElement("div");
-			league.className = "mmm-nextfixture-league";
-			league.textContent = event.strLeague;
-			pane.appendChild(league);
-		}
 		if (this.config.showVenue && event.strVenue) {
 			const venue = document.createElement("div");
 			venue.className = "mmm-nextfixture-venue";
@@ -210,6 +211,8 @@ Module.register("MMM-NextFixture", {
 		const wrapper = document.createElement("div");
 		const isRotate = this.config.displayFormat === "rotate";
 		wrapper.className = "mmm-nextfixture" + (isRotate ? " mmm-nextfixture--rotation" : "");
+		if (this.config.widgetWidth) wrapper.style.setProperty("--mmm-nextfixture-width", String(this.config.widgetWidth));
+		if (this.config.widgetMaxWidth) wrapper.style.setProperty("--mmm-nextfixture-max-width", String(this.config.widgetMaxWidth));
 
 		if (this.error) {
 			const errEl = document.createElement("div");
@@ -259,6 +262,13 @@ Module.register("MMM-NextFixture", {
 				}
 				li.appendChild(left);
 
+				if (this.config.showLeague && event.strLeague) {
+					const league = document.createElement("div");
+					league.className = "mmm-nextfixture-league";
+					league.textContent = event.strLeague;
+					li.appendChild(league);
+				}
+
 				const match = document.createElement("div");
 				match.className = "mmm-nextfixture-match";
 				if (this.config.showTeamBadges && event.strHomeTeamBadge) {
@@ -270,7 +280,7 @@ Module.register("MMM-NextFixture", {
 				}
 				const vs = document.createElement("span");
 				vs.className = "mmm-nextfixture-vs";
-				vs.textContent = `${event.strHomeTeam || "TBD"} vs ${event.strAwayTeam || "TBD"}`;
+				vs.textContent = `${event.strHomeTeam || "TBD"} – ${event.strAwayTeam || "TBD"}`;
 				match.appendChild(vs);
 				if (this.config.showTeamBadges && event.strAwayTeamBadge) {
 					const awayBadge = document.createElement("img");
@@ -281,12 +291,6 @@ Module.register("MMM-NextFixture", {
 				}
 				li.appendChild(match);
 
-				if (this.config.showLeague && event.strLeague) {
-					const league = document.createElement("div");
-					league.className = "mmm-nextfixture-league";
-					league.textContent = event.strLeague;
-					li.appendChild(league);
-				}
 				if (this.config.showVenue && event.strVenue) {
 					const venue = document.createElement("div");
 					venue.className = "mmm-nextfixture-venue";

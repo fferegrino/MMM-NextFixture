@@ -1,5 +1,7 @@
 .mmm-nextfixture {
 	font-size: 0.9em;
+	width: var(--mmm-nextfixture-width, auto);
+	max-width: var(--mmm-nextfixture-max-width, none);
 }
 
 .mmm-nextfixture-error,
@@ -150,13 +152,14 @@
 .mmm-nextfixture--rotation .mmm-nextfixture-badge {
 	width: 60px;
 	height: 60px;
+	display: block;
 }
 
 .mmm-nextfixture-rot-match {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	gap: 0.8em;
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	align-items: start; /* keep badges aligned; names grow downward */
+	column-gap: 0.8em;
 }
 
 .mmm-nextfixture-rot-team {
@@ -164,11 +167,24 @@
 	flex-direction: column;
 	align-items: center;
 	gap: 0.25em;
+	min-width: 0; /* allow ellipsis to work inside grid */
 }
 
 .mmm-nextfixture-rot-teamname {
 	font-weight: 700;
 	font-size: 1.15em;
+	max-width: 100%;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	word-break: break-word;
+	line-height: 1.15;
+
+	/* Prefer wrapping, but avoid growing too tall */
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+	line-clamp: 3;
+	overflow: hidden;
 }
 
 .mmm-nextfixture-rot-vs {
@@ -180,6 +196,12 @@
 .mmm-nextfixture--rotation .mmm-nextfixture-rot-meta {
 	font-size: 1em;
 	opacity: 0.9;
+	margin-bottom: 0.05em;
+}
+
+.mmm-nextfixture--rotation .mmm-nextfixture-league {
+	margin-top: 0.05em;
+	margin-bottom: 0.35em;
 }
 
 .mmm-nextfixture-rot-pane--past {
